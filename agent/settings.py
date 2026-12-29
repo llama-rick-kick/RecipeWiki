@@ -1,7 +1,7 @@
 """Validated limits for one sequential discovery run."""
 from dataclasses import dataclass, fields
 
-from .index import config
+from .config import config
 from .urls import RetrievalError, normalize_url
 
 

@@ -43,7 +43,9 @@ deep containers and multiple conflicting recipes. The extraction worker uses
 bounded parsing, inert HTML, local JSON decoding, a minimal environment and
 a termination timeout. No browser, tool invocation from page text, remote
 context resolution or secondary retrieval is part of parsing. Untrusted
-strings can survive as evidence. Hidden CSS, misleading markup and semantic
+strings can survive as evidence. HTML fallback skips containers with repeated
+recognized ingredient or instruction headings across h1 through h6.
+Hidden CSS, misleading markup and semantic
 conflicts can evade heuristic checks. A compromised parser would still have
 the user's OS permissions. Review [limits](SECURITY.md#extraction-limits).
 

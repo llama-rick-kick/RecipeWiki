@@ -3,7 +3,8 @@ import shutil
 
 import pytest
 
-from agent.index import ROOT, HEADER, document, indexes
+from agent.config import ROOT
+from agent.index import HEADER, document, indexes
 from agent.validate import official, validate
 
 

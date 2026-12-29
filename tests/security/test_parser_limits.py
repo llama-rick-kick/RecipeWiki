@@ -17,6 +17,14 @@ PAGE = RetrievedPage("https://example.org/", "https://example.org/", (),
                      datetime.now(UTC), "text/html", BODY)
 
 
+@pytest.mark.parametrize("level", range(1, 7))
+def test_repeated_sections_are_never_combined(level):
+    section = f"<h{level}>Ingredients</h{level}><ul><li>Salt</li></ul>"
+    result = parse((section * 2).encode(), LIMITS)
+    assert not result["recipes"]
+    assert "ambiguous HTML sections skipped" in result["warnings"]
+
+
 @pytest.mark.parametrize("key", ["html_bytes", "json_bytes", "depth", "ingredients", "steps",
                                   "field_chars", "nodes", "blocks", "recipes"])
 def test_ceiling(key):

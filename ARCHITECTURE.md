@@ -6,8 +6,10 @@ Markdown is the source of truth. Each recipe has one category path and
 uses tags for other classifications. The wiki can be copied independently.
 Configuration, templates, tests and vendored tools live outside it.
 
-agent/index.py parses YAML 1.2 mappings with ruamel.yaml, rejects duplicate
-keys and builds expected navigation from recipe metadata in memory. It retains
+agent/config.py owns the repository root and loads settings and categories.
+Discovery and validation share this loader without routing discovery through
+wiki navigation. agent/security.py parses YAML 1.2 mappings with ruamel.yaml
+and rejects duplicate keys. agent/index.py builds navigation in memory and retains
 the exact root header. agent/validate.py checks the local profile and compares
 the expected indexes with disk. The CLI then runs the unchanged upstream
 validator in a separate process using its PyYAML dependency. pytest exercises
@@ -126,7 +128,7 @@ Block confirmed high or critical defects affecting the proposal. Escalate
 uncertain findings to reviewers. Use request IDs and content hashes to avoid
 loops and retries that duplicate work. Only humans approve merges.
 
-Future dependencies include the OpenAI API, Beautiful Soup and Pillow. Introduce
+Future dependencies include the OpenAI API and Pillow. Introduce
 them when used. Keep prompts, queue, state and automation outside wiki.
 
 ## Limits and risks

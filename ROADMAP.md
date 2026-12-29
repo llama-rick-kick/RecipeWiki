@@ -12,7 +12,7 @@
      grouped evidence, source provenance and extraction confidence. Offline
      tests cover malformed input, conflicting fields, multiple recipes, process
      limits and untrusted instructions. No automatic publication.
-   - **2C next.**** Prompt-driven OpenAI search behind a replaceable interface,
+   - **2C next.** Prompt-driven OpenAI search behind a replaceable interface,
      source preferences, early deduplication, usage budgets, short-lived permitted
      caching, evidence-backed LLM fallback and read-only preview. Verify with
      mocked services, repeated URLs, exhausted limits and prompt injection.

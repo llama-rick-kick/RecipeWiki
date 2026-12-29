@@ -10,7 +10,8 @@ from urllib.parse import unquote, urlsplit
 from ruamel.yaml.constructor import DuplicateKeyError
 from ruamel.yaml.error import YAMLError
 
-from .index import ROOT, HEADER, config, document, indexes
+from .config import ROOT, config
+from .index import HEADER, document, indexes
 from .security import SLUG, markdown, plain, read_markdown
 from .urls import source_key
 

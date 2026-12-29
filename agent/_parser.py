@@ -171,6 +171,7 @@ def structured(soup, limits, warnings):
     return results
 
 
+HEADING_TAGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 HEADINGS = {"steps": "step", "ingredients": "ingredient", "instructions": "step",
             "directions": "step",
             "method": "step", "preparation": "step", "tips": "tip", "cooking tips": "tip"}
@@ -195,7 +196,7 @@ def html_candidate(scope, limits, index):
             value = tag.get("content") or tag.get("datetime") or tag.get("src") or tag.get("href")
             candidate.add(FIELDS[prop], value or tag.get_text(" ", strip=True), path, groups)
             continue
-        if tag.name in ("h1", "h2", "h3", "h4", "h5", "h6"):
+        if tag.name in HEADING_TAGS:
             title = clean(tag.get_text(" ", strip=True), limits)
             kind = HEADINGS.get(title.lower().rstrip(":"))
             if kind:
@@ -226,7 +227,7 @@ def fallback(soup, limits, warnings):
             warnings.append("nested HTML container skipped")
             continue
         headings = [HEADINGS.get(h.get_text(" ", strip=True).lower().rstrip(":"))
-                    for h in scope.find_all(["h1", "h2", "h3", "h4"])]
+                    for h in scope.find_all(HEADING_TAGS)]
         if (headings.count("ingredient") > 1 or headings.count("step") > 1
                 or len(scope.find_all("h1")) > 1):
             warnings.append("ambiguous HTML sections skipped")

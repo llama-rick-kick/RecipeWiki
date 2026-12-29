@@ -1,15 +1,10 @@
 """Generate navigation in memory. Never write to the knowledge bundle."""
-from pathlib import Path
 import re
 
+from .config import config
 from .security import SLUG, mapping, markdown
 
-ROOT = Path(__file__).resolve().parents[1]
 HEADER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
-
-
-def config(name):
-    return mapping((ROOT / "config" / f"{name}.yaml").read_text("utf8"))
 
 
 def document(text):
