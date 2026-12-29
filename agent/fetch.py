@@ -1,5 +1,8 @@
 """Bounded HTTPS retrieval for a single sequential run. No disk writes."""
+from collections import Counter
+from concurrent.futures import Future
 from contextlib import closing
+from threading import Thread
 from datetime import UTC, datetime
 from http.client import HTTPConnection, HTTPException, IncompleteRead
 from ipaddress import IPv4Address, IPv4Network
@@ -34,16 +37,21 @@ SPECIAL = IPv4Network("192.0.0.0/24")
 class PinnedConnection(HTTPConnection):
     default_port = 443
 
+    def __init__(self, host, timeout, remaining):
+        super().__init__(host, timeout=timeout)
+        self.remaining = remaining
+
     def connect(self):
         address = resolve(self.host)
         context = ssl.create_default_context()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as raw:
-            raw.settimeout(self.timeout)
+            raw.settimeout(min(self.timeout, self.remaining()))
             raw.connect((address, 443))
             self.sock = context.wrap_socket(raw, server_hostname=self.host)
+            self.remaining()
 
 
-def read_body(response, limit, robots):
+def read_body(response, limit, robots, run):
     for name in ("Content-Length", "Transfer-Encoding", "Content-Type", "Content-Encoding"):
         if len(response.headers.get_all(name, [])) > 1:
             raise RetrievalError("ambiguous response headers")
@@ -61,12 +69,25 @@ def read_body(response, limit, robots):
             raise RetrievalError("invalid content length")
         if int(length) > limit:
             raise RetrievalError("download too large")
-    body = response.read(limit + 1)
-    if len(body) > limit:
-        raise RetrievalError("download too large")
+    available = run.limits.max_total_bytes - run.bytes_used
+    if length is not None and int(length) > available:
+        raise RetrievalError("download budget exhausted")
+    body = bytearray()
+    while length is None or len(body) < int(length):
+        run.remaining()
+        size = min(65536, limit + 1 - len(body), available - len(body))
+        if size == 0:
+            raise RetrievalError("download budget exhausted")
+        chunk = response.read1(size)
+        if not chunk:
+            break
+        run.bytes_used += len(chunk)
+        body.extend(chunk)
+        if len(body) > limit:
+            raise RetrievalError("download too large")
     if length is not None and len(body) != int(length):
         raise IncompleteRead(body)
-    return body
+    return bytes(body)
 
 
 class Retriever:
@@ -76,20 +97,41 @@ class Retriever:
         self.limits = limits or RetrievalLimits.load()
         self.requests_used = 0
         self._rules = {}
+        self.bytes_used = 0
+        self.host_requests = Counter()
+        self.run_end = time.monotonic() + self.limits.run_seconds
+        self.deadline = self.run_end
+        self.expired = False
+
+    def remaining(self):
+        left = self.deadline - time.monotonic()
+        if self.expired or left <= 0:
+            self.expired = True
+            raise RetrievalError("retrieval deadline exceeded")
+        return left
 
     def _once(self, url, robots):
         if self.requests_used >= self.limits.max_requests:
             raise RetrievalError("request budget exhausted")
-        self.requests_used += 1
+        self.remaining()
+        if self.bytes_used >= self.limits.max_total_bytes:
+            raise RetrievalError("download budget exhausted")
         parts = urlsplit(url)
+        host = parts.hostname
+        if self.limits.allowed_hosts and host not in self.limits.allowed_hosts:
+            raise RetrievalError("host not allowed")
+        if self.host_requests[host] >= self.limits.max_host_requests:
+            raise RetrievalError("host budget exhausted")
+        self.host_requests[host] += 1
+        self.requests_used += 1
         target = parts.path + ("?" + parts.query if parts.query else "")
-        with closing(PinnedConnection(parts.hostname, timeout=self.limits.timeout_seconds)) as conn:
+        with closing(PinnedConnection(host, self.limits.timeout_seconds, self.remaining)) as conn:
             conn.request("GET", target, headers={"User-Agent": AGENT, "Accept-Encoding": "identity"})
             with conn.getresponse() as response:
                 body = b""
                 if response.status == 200:
                     limit = min(self.limits.max_bytes, 512000) if robots else self.limits.max_bytes
-                    body = read_body(response, limit, robots)
+                    body = read_body(response, limit, robots, self)
                 return response.status, response.headers, body
 
     def _request(self, url, robots=False):
@@ -109,7 +151,7 @@ class Retriever:
                 error = RetrievalError("network failure")
             if attempt == self.limits.max_retries or self.requests_used >= self.limits.max_requests:
                 raise error
-            time.sleep(self.limits.retry_delay_seconds)
+            time.sleep(min(self.remaining(), self.limits.retry_delay_seconds))
 
     def _check_access(self, url):
         host = urlsplit(url).hostname
@@ -135,6 +177,28 @@ class Retriever:
             raise RetrievalError("robots restriction")
 
     def fetch(self, requested_url):
+        """Bound caller wait even if the OS resolver or a socket stalls."""
+        self.remaining()
+        self.deadline = min(self.run_end, time.monotonic() + self.limits.page_seconds)
+        result = Future()
+
+        def retrieve():
+            try:
+                result.set_result(self._fetch(requested_url))
+            except Exception as exc:
+                result.set_exception(exc)
+
+        Thread(target=retrieve, daemon=True).start()
+        try:
+            page = result.result(timeout=self.remaining())
+        except TimeoutError:
+            # No further fetches on this run, even if a system call returns late.
+            self.expired = True
+            raise RetrievalError("retrieval deadline exceeded") from None
+        self.remaining()
+        return page
+
+    def _fetch(self, requested_url):
         url = normalize_url(requested_url)
         chain = [url]
         while True:

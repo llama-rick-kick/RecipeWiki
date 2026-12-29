@@ -7,11 +7,14 @@ Only the wiki directory is the portable OKF bundle. The two invented examples in
 ## Windows setup
 
 Run in PowerShell from the repository root with Python 3.12 or newer.
-Development was tested with Python 3.14.3.
+Use a patched interpreter. The local tests used Python 3.14.3.
+For runtime-only installations use requirements.txt. The development setup
+below includes pytest and the two security scanners.
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python -m agent.validate
 .venv\Scripts\python -m pytest -q
 ```
@@ -21,7 +24,23 @@ After those pass it runs the official validator in strict mode. Either failure
 returns a nonzero exit code. To check only upstream rules run
 ` .venv\Scripts\python spec/validate.py wiki --strict `.
 
-## Phase 2A retrieval
+## Phase 2A.1 security checks
+
+Read [SECURITY.md](SECURITY.md) and the [threat model](THREAT_MODEL.md)
+before enabling external input. Run these checks from the repository root.
+
+```powershell
+.venv\Scripts\python -m pip check
+.venv\Scripts\python -m bandit -r agent
+.venv\Scripts\python -m pip_audit --local --progress-spinner off
+```
+
+Bandit runs offline and reports two reviewed low-severity subprocess findings.
+The advisory check needs internet access and sends package names and versions.
+It does not check the Python interpreter. Keep the virtual environment dedicated
+to RecipeWiki. See the security guide for interpreting results.
+
+## Retrieval
 
 The application can retrieve a specific public HTTPS page in memory. Search,
 recipe extraction, capture, the launcher and scheduled jobs are still planned.
@@ -35,13 +54,16 @@ with a permitted page. This command contacts the site and prints only the size.
 ```
 
 Create one Retriever per sequential run. Call fetch(url) for each candidate.
-Catch RetrievalError from agent.urls and inspect reason and status. A rejected
-page can be skipped. Stop the run when the shared request budget runs out.
+Catch RetrievalError from agent.urls and inspect reason and status. Stop on
+a deadline or exhausted run budget. Discard the instance after a timeout.
 Check the site's terms before use. A successful download gives no reuse rights.
 
 [Settings](config/settings.yaml) default to 24 attempts per run, three redirects
 per page, one retry after one second per request, a 10-second socket timeout
-and 2 MiB per HTML response. See [retrieval limits](ARCHITECTURE.md#retrieval)
+and 2 MiB per HTML response. A run allows 16 MiB of response bodies, eight
+attempts per host, 30 seconds per page and 120 seconds overall. Set
+retrieval.allowed_hosts to an exact list such as [example.org] to limit sites.
+An empty list allows any host that passes the network policy. See [retrieval limits](ARCHITECTURE.md#retrieval)
 for network restrictions. Neither downloads nor credentials belong in Git.
 
 See the [recipe profile](spec/recipe-profile.md), [architecture](ARCHITECTURE.md),

@@ -2,17 +2,10 @@
 from pathlib import Path
 import re
 
-from ruamel.yaml import YAML
+from .security import SLUG, mapping, markdown
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
-
-
-def mapping(text):
-    value = YAML(typ="safe").load(text)
-    if not isinstance(value, dict):
-        raise ValueError("expected a YAML mapping")
-    return value
 
 
 def config(name):
@@ -30,13 +23,18 @@ def indexes(root, recipes, header):
     categories = config("categories")
     rows = {root: []}
     for path, meta in sorted(recipes.items()):
+        parts = path.relative_to(root).with_suffix("").parts
+        if (path.suffix != ".md" or not 2 <= len(parts) <= 3 or parts[0] not in categories
+                or not all(SLUG.fullmatch(part) for part in parts)):
+            raise ValueError("invalid recipe path")
         folder = path.parent
         rows.setdefault(folder, []).append(
-            f"* [{meta['title']}]({path.name}) - {meta['description']}"
+            f"* [{markdown(meta['title'])}]({path.name}) - {markdown(meta['description'])}"
         )
         while folder != root:
             rows.setdefault(folder.parent, [])
             label = categories.get(folder.name, folder.name.replace("-", " ").title())
+            label = markdown(label)
             link = f"* [{label}]({folder.name}/index.md) - Browse {label.lower()} recipes."
             if link not in rows[folder.parent]:
                 rows[folder.parent].append(link)
@@ -45,7 +43,7 @@ def indexes(root, recipes, header):
     result = {}
     for folder, entries in rows.items():
         title = categories.get(folder.name, folder.name.replace("-", " ").title())
-        prefix = header + "# Recipes" if folder == root else f"# {title}"
+        prefix = header + "# Recipes" if folder == root else f"# {markdown(title)}"
         body = "\n".join(sorted(entries)) or "No recipes yet."
         result[folder / "index.md"] = f"{prefix}\n\n{body}\n"
     return result

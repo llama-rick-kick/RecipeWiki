@@ -7,13 +7,14 @@ import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
 
+from ruamel.yaml.constructor import DuplicateKeyError
 from ruamel.yaml.error import YAMLError
 
 from .index import ROOT, HEADER, config, document, indexes
+from .security import SLUG, markdown, plain, read_markdown
 from .urls import source_key
 
-SLUG = re.compile("[a-z0-9]+(?:-[a-z0-9]+)*")
-LINK = re.compile(r"(!?)\[[^\]]*\]\(([^)]*)\)")
+LINK = re.compile(r"(!?)\[[^\[\]\n]*\]\(([^)\n]*)\)")
 
 
 def require(condition, message):
@@ -27,7 +28,7 @@ def nonempty(value):
 
 def web_url(value):
     require(nonempty(value) and not re.search(r"[\s\\]", value), "invalid URL")
-    url = urlsplit(value)
+    url = urlsplit(plain(value, 8192))
     require(url.scheme in ("http", "https") and url.hostname and url.username is None,
             "invalid source or image URL")
     return source_key(url)
@@ -37,7 +38,7 @@ def check_recipe(path, text, limit):
     meta, body = document(text)
     require(meta.get("type") == "Recipe", "expected type Recipe")
     for field in ("title", "description"):
-        require(nonempty(meta.get(field)) and "\n" not in meta[field], f"invalid {field}")
+        plain(meta.get(field))
     sources = meta.get("sources")
     require(isinstance(sources, list) and len(sources) == 1 and isinstance(sources[0], dict),
             "expected one source")
@@ -60,7 +61,7 @@ def check_recipe(path, text, limit):
     intro, *parts = re.split(r"^## (.+)\n", body, flags=re.M)
     headings = ["Ingredients", "Steps", "Tips", "Source"]
     require(parts[::2] in (headings, headings + ["Personal notes"]), "invalid recipe sections")
-    require(intro.startswith("# " + meta["title"] + "\n") and meta["description"] in intro,
+    require(intro.startswith("# " + markdown(meta["title"]) + "\n") and markdown(meta["description"]) in intro,
             "missing title or description")
     ingredients, steps, tips, source = parts[1::2][:4]
     items = [line for line in ingredients.splitlines() if line.strip()]
@@ -88,8 +89,10 @@ def check_recipe(path, text, limit):
 
 
 def check_links(root, path, text, files):
+    require(not re.search(r"<[A-Za-z/!?]|^ {0,3}\[[^\]\n]+\]:", text, re.M),
+            "raw HTML, autolinks and reference definitions are unsupported")
     for _, target in LINK.findall(text):
-        url = urlsplit(target)
+        url = urlsplit(plain(target, 8192))
         if url.scheme:
             web_url(target)
             continue
@@ -100,7 +103,7 @@ def check_links(root, path, text, files):
         base = root if name.startswith("/") else path.parent
         destination = base.joinpath(name.lstrip("/"))
         destination = Path(os.path.abspath(destination))
-        require(destination.is_relative_to(root) and destination in files, "broken link " + target)
+        require(destination.is_relative_to(root) and destination in files, "broken link")
 
 
 def check_log(text):
@@ -129,6 +132,7 @@ def validate(root):
     categories = config("categories")
     limit = config("settings")["max_tips"]
     require(type(limit) is int and 1 <= limit <= 3, "invalid tip limit")
+    index_text = {}
     header = ""
     for path in sorted(files):
         rel = path.relative_to(root)
@@ -138,15 +142,16 @@ def validate(root):
                 with path.open("rb") as stream:
                     signature = stream.read(12)
                 require(recipe in files and signature[:4] == b"RIFF" and signature[8:] == b"WEBP"
-                        and ("!", path.name) in LINK.findall(recipe.read_text("utf8")),
+                        and ("!", path.name) in LINK.findall(read_markdown(recipe)),
                         "invalid or orphan image")
                 continue
             require(path.suffix == ".md", "unexpected file")
-            text = path.read_text("utf8")
-            check_links(root, path, text, files)
+            text = read_markdown(path)
+            check_links(root, path, HEADER.sub("", text, count=1), files)
             if rel.as_posix() == "log.md":
                 check_log(text)
             elif path.name == "index.md":
+                index_text[path] = text
                 if path.parent == root:
                     meta, _ = document(text)
                     require(meta.get("okf_version") == "0.3", "invalid OKF version")
@@ -158,25 +163,34 @@ def validate(root):
                 require(key not in seen, f"duplicate source with {seen.get(key)}")
                 seen[key] = rel
                 recipes[path] = meta
-        except (ValueError, OSError, YAMLError) as exc:
+        except DuplicateKeyError:
+            errors.append(f"{rel}: duplicate YAML key")
+        except (YAMLError, OSError, RecursionError):
+            errors.append(f"{rel}: unreadable file or invalid YAML")
+        except ValueError as exc:
             errors.append(f"{rel}: {exc}")
     if root / "log.md" not in files:
         errors.append("missing log.md")
     expected = indexes(root, recipes, header)
     for path in expected.keys() | {p for p in files if p.name == "index.md"}:
-        if path not in files or path not in expected or path.read_bytes().replace(b"\r\n", b"\n") != expected[path].encode():
+        if path not in files or path not in expected or index_text.get(path) != expected[path]:
             errors.append(f"{path.relative_to(root)}: missing or stale index")
     return errors
 
 
 def official(root):
-    return subprocess.run([sys.executable, str(ROOT / "spec/validate.py"), str(root), "--strict"],
-                          check=False).returncode
+    # Fixed local validator, isolated Python, no shell or executable chosen by input.
+    args = [sys.executable, "-I", str(ROOT / "spec/validate.py"), str(root.resolve()), "--strict"]
+    try:
+        return subprocess.run(args, shell=False, check=False, timeout=60).returncode
+    except subprocess.TimeoutExpired:
+        print("OKF validator timed out", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
     bundle = ROOT / "wiki"
     issues = validate(bundle)
     for issue in issues:
-        print(issue)
+        print(ascii(issue))
     sys.exit(1 if issues else official(bundle))

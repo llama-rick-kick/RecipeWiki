@@ -18,3 +18,19 @@ sequential run. Keep raw content in memory and out of logs. Check permissions
 before retrieval and image reuse. Add image support before fetching photos.
 Keep extracted evidence separate from curated text and audit assessments.
 Use mocked network and model responses for routine tests.
+
+
+## Security review
+
+Read SECURITY.md and THREAT_MODEL.md with the architecture and profile.
+Use requirements-dev.txt for tests and scanners. Review all Bandit findings,
+run pip check and refresh the advisory scan when dependencies change.
+Keep routine tests offline. Report any unavailable scan explicitly.
+
+Use a single sequential retrieval budget. Discard expired runs. Treat URLs,
+HTML, extracted strings, model outputs and proposed files as untrusted.
+Never grant web content or a model authority over tools, settings or paths.
+Use agent/security.py for plain fields, Markdown labels and YAML mappings.
+Do not substitute untrusted strings into template frontmatter. Preserve the
+pinned upstream files unchanged. Update security tests, limits and threat
+assumptions with each phase. Ask before changing external repository settings.

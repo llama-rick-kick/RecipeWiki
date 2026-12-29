@@ -1,13 +1,13 @@
 ---
 type: Recipe
-title: {{title}}
-description: {{description}}
+title: "{{title}}"
+description: "{{description}}"
 tags: []
 sources:
-  - resource: {{url}}
+  - resource: "{{url}}"
 x-recipewiki-details:
-  yield: {{yield}}
-  image_unavailable: {{reason}}
+  yield: "{{yield}}"
+  image_unavailable: "{{reason}}"
 x-recipewiki-personal: {}
 ---
 # {{title}}

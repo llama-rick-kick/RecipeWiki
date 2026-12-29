@@ -15,8 +15,10 @@ index may have frontmatter. Log headings use ISO dates, newest first.
 
 ## Additional RecipeWiki conventions
 
-Use the [template](../templates/recipe.md) as an authoring guide. Replace
-placeholders with correctly quoted YAML or escaped Markdown as appropriate.
+Use the [template](../templates/recipe.md) as an authoring guide. The
+placeholders explain the layout. Build a mapping and use agent.security.frontmatter
+for YAML. Render title and description in the body using agent.security.markdown.
+Keep these metadata fields plain. Validate URLs separately from text.
 Omit unavailable optional fields and their display lines. Never infer quantities.
 
 - Use type Recipe, title, a one-line description and one sources entry with
@@ -45,3 +47,14 @@ Omit unavailable optional fields and their display lines. Never infer quantities
   fragments, host case, explicit default ports and trailing slashes. Queries remain significant.
 
 Some conventions require human review. See [limits](../ARCHITECTURE.md).
+
+
+## Local safety restrictions
+
+These are RecipeWiki conventions in addition to OKF. Use UTF-8 Markdown up
+to 2 MiB per file and YAML up to 64 KiB with at most 16 collection levels.
+Use unique keys, no explicit tags, anchors or aliases. Keep titles and
+descriptions to one plain line of at most 10,000 characters. Do not use
+terminal escape sequences, directional overrides, raw HTML, autolinks or
+reference definitions. Use explicit inline links. Render only reviewed
+documents. See [security guidance](../SECURITY.md).

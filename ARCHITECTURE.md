@@ -32,8 +32,18 @@ and connects directly to the first checked address with the hostname retained
 for TLS and Host. No proxy, cookies, credentials, IP literals or IPv6 transport.
 Redirects repeat the checks. The request budget includes DNS failures, robots,
 redirects and retries. TLS errors, rate limits and Retry-After stop retries.
-The socket timeout applies to individual operations. DNS resolution and the
-overall run have no absolute deadline. The size cap is per response body.
+The socket timeout is per operation. Retriever starts a monotonic run clock
+at construction. Each fetch waits on a single daemon worker for the smaller
+of the page deadline and remaining run time. Expiry stops further work on
+that instance. A blocked OS call can finish later. The worker checks expiry
+before connecting, after TLS, between body reads and before new attempts.
+A Retriever supports one caller and one page at a time.
+
+Host counters cover attempts including robots, retries and redirects. An
+optional exact hostname list is checked before DNS on every attempt. Count
+response body chunks against the run budget even on rejected pages. A body
+without a declared length that reaches the exact remaining budget is rejected
+conservatively. Headers and wire overhead are outside this counter.
 
 The standard robots parser handles simple rules. Missing policies (404/410)
 allow access. Unavailable or redirected policies, wildcard path rules, and
@@ -42,6 +52,17 @@ and does not implement every robots dialect. Check site terms separately.
 Only identity-encoded HTML/XHTML is accepted for pages. Add permitted image
 handling here in Phase 3. Use network egress controls as additional protection
 before unattended deployment.
+
+## Local validation and serialization
+
+agent/security.py supplies field limits and context-specific output helpers.
+The profile reader checks size and terminal controls before parsing. It
+inspects YAML events before safe loading. The frontmatter writer checks a
+round trip. Index generation renders plain labels and verifies relative path
+components before walking parent directories. The root header is retained.
+Profile checks precede the pinned validator, launched with the current Python
+in isolated mode, a fixed command, no shell and a 60-second timeout.
+See [security policy](SECURITY.md) and [trust boundaries](THREAT_MODEL.md).
 
 ## Planned workflow
 
@@ -81,6 +102,7 @@ them when used. Keep prompts, queue, state and automation outside wiki.
 Phase 1 assumes a local checkout and template-style inline Markdown links.
 Checks do not prove cooking accuracy, URL accessibility, image rights or safety.
 Image checks cover names, references, provenance and WebP signatures only.
-Reference-style links, anchor targets and semantic duplicates are outside these
-checks. Retrieval cannot establish accuracy or publication rights. Before
+The profile rejects common raw HTML and reference definitions. The inline
+link checker is limited to template syntax. It cannot sanitize arbitrary
+Markdown or verify anchors and semantic duplicates. Retrieval cannot establish accuracy or publication rights. Before
 automation enforce diff permissions, secret scanning and concurrency controls.

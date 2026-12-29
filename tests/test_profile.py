@@ -65,7 +65,9 @@ def test_log(bundle):
     (bundle / "log.md").write_text("## 2026-02-30\n* Impossible\n")
     assert validate(bundle)
 
+
 def test_template():
+    from agent.security import frontmatter, markdown
     from agent.validate import check_recipe
 
     template = (ROOT / "templates/recipe.md").read_text("utf8")
@@ -74,7 +76,13 @@ def test_template():
                   quantity_unit_ingredient="1 glass water with lime",
                   instruction="Stir.", tip="Serve chilled.", attribution="Fixture")
     values["yield"] = "1 glass"
+    meta, body = document(template)
+    meta.update(title=values["title"], description=values["description"])
+    meta["sources"][0]["resource"] = values["url"]
+    meta["x-recipewiki-details"] = {"yield": values["yield"], "image_unavailable": values["reason"]}
     for key, value in values.items():
-        template = template.replace("{{" + key + "}}", value)
+        rendered = value if key == "url" else markdown(value)
+        body = body.replace("{{" + key + "}}", rendered)
+    template = frontmatter(meta) + body
     assert "{{" not in template
     check_recipe(Path("lime.md"), template, 3)

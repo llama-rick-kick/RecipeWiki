@@ -2,6 +2,8 @@
 import re
 from urllib.parse import quote, urlsplit, urlunsplit
 
+from .security import plain
+
 
 class RetrievalError(Exception):
     def __init__(self, reason, status=None):
@@ -11,8 +13,11 @@ class RetrievalError(Exception):
 
 
 def check_input(value):
-    if (not isinstance(value, str) or not value or len(value) > 8192
-            or re.search(r"[\s\\\x00-\x1f\x7f]|%(?![a-fA-F0-9]{2})", value)):
+    try:
+        plain(value, 8192)
+    except ValueError:
+        raise RetrievalError("invalid URL") from None
+    if re.search(r"[\s\\\x00-\x1f\x7f]|%(?![a-fA-F0-9]{2})", value):
         raise RetrievalError("invalid URL")
 
 

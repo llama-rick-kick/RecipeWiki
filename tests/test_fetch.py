@@ -23,7 +23,7 @@ def response(status=200, body=b"recipe", content="text/html", **headers):
     reply.headers["Content-Type"] = content
     for name, value in headers.items():
         reply.headers[name.replace("_", "-")] = value
-    reply.read.side_effect = lambda size: body[:size]
+    reply.read1.side_effect = BytesIO(body).read
     return reply
 
 
