@@ -1,0 +1,3 @@
+PyYAML==6.0.5
+ruamel.yaml==0.19.1
+pytest==9.2.0
