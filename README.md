@@ -24,7 +24,7 @@ After those pass it runs the official validator in strict mode. Either failure
 returns a nonzero exit code. To check only upstream rules run
 ` .venv\Scripts\python spec/validate.py wiki --strict `.
 
-## Phase 2A.1 security checks
+## Security checks
 
 Read [SECURITY.md](SECURITY.md) and the [threat model](THREAT_MODEL.md)
 before enabling external input. Run these checks from the repository root.
@@ -35,7 +35,7 @@ before enabling external input. Run these checks from the repository root.
 .venv\Scripts\python -m pip_audit --local --progress-spinner off
 ```
 
-Bandit runs offline and reports two reviewed low-severity subprocess findings.
+Bandit runs offline and reports four reviewed low-severity subprocess findings.
 The advisory check needs internet access and sends package names and versions.
 It does not check the Python interpreter. Keep the virtual environment dedicated
 to RecipeWiki. See the security guide for interpreting results.
@@ -43,7 +43,7 @@ to RecipeWiki. See the security guide for interpreting results.
 ## Retrieval
 
 The application can retrieve a specific public HTTPS page in memory. Search,
-recipe extraction, capture, the launcher and scheduled jobs are still planned.
+automated capture, the launcher and scheduled jobs are still planned.
 There is no API key requirement for retrieval. No website is contacted on startup.
 
 For an authorized manual check, run this in PowerShell. Replace the example URL
@@ -68,3 +68,40 @@ for network restrictions. Neither downloads nor credentials belong in Git.
 
 See the [recipe profile](spec/recipe-profile.md), [architecture](ARCHITECTURE.md),
 [operating instructions](AGENTS.md) and [roadmap](ROADMAP.md).
+
+
+## Phase 2B extraction
+
+Run a local example from PowerShell after installing the dependencies:
+
+```powershell
+@'
+from datetime import UTC, datetime
+from pathlib import Path
+from agent.extract import extract
+from agent.models import RetrievedPage
+
+url = "https://example.org/loaf"
+body = Path("tests/fixtures/html/structured.html").read_bytes()
+page = RetrievedPage(url, url, (), datetime.now(UTC), "text/html", body)
+report = extract(page)
+print(report.status, len(report.recipes), report.warnings)
+for recipe in report.recipes:
+    print(recipe.method, recipe.confidence, len(recipe.ingredients), len(recipe.steps))
+'@ | .venv\Scripts\python -
+```
+
+Expected output includes one high-confidence JSON-LD record, three ingredients
+and two steps. This example runs offline. For a permitted page already obtained
+with Retriever, pass its RetrievedPage directly to extract. No automatic search,
+model calls, image downloads or wiki writes occur.
+
+Check report.warnings and each recipe's warnings and missing fields. A failed
+report has no candidates. Low confidence needs review. Use recipe.evidence to
+inspect the source field, text, location and group labels. Call recipe.values
+with a field such as "author", "yield" or "tip" to get all matching strings.
+Do not print untrusted text or URLs directly to a terminal.
+
+Supported inputs are UTF-8 HTML with embedded Recipe JSON-LD, simple microdata
+or identifiable English lists. Dynamic or ambiguous pages can fail or return
+partial evidence. See [extraction design](ARCHITECTURE.md#extraction).

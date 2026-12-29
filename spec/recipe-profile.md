@@ -58,3 +58,13 @@ descriptions to one plain line of at most 10,000 characters. Do not use
 terminal escape sequences, directional overrides, raw HTML, autolinks or
 reference definitions. Use explicit inline links. Render only reviewed
 documents. See [security guidance](../SECURITY.md).
+
+
+## Relationship to extraction
+
+The Phase 2B evidence model is temporary application data outside OKF.
+Keep the actual retrieval URL, page canonical reference and recipe URL
+distinct until provenance is reviewed. A page retrieval date does not imply
+verification. Preserve group labels, quantities and steps during later
+curation. An image reference conveys no permission. Do not copy parser fields
+or warnings into frontmatter automatically.

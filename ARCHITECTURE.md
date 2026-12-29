@@ -64,11 +64,43 @@ Profile checks precede the pinned validator, launched with the current Python
 in isolated mode, a fixed command, no shell and a 60-second timeout.
 See [security policy](SECURITY.md) and [trust boundaries](THREAT_MODEL.md).
 
+## Extraction
+
+agent.extract.extract accepts one immutable RetrievedPage. The caller keeps
+the requested and final URLs, redirects and retrieval time. It validates size
+and media type and launches agent/_extract_worker.py in a fresh interpreter.
+Only limits and body bytes cross into the worker. The worker uses
+agent/_parser.py to parse UTF-8 with Beautiful Soup and Python's html.parser.
+It returns JSON records through stdout. The parent builds immutable
+ExtractionReport, ExtractedRecipe and Evidence objects in memory.
+
+The JSON-LD pass inspects objects, lists, nested nodes and @graph, skipping
+@context. It recognizes Recipe, ordered steps, named sections and text tips.
+It never resolves linked objects or fetches a remote context. Each record
+is independent. Locations identify the block and source path, or the HTML
+scope and element ordinal. Groups retain ordered section names. JSON strings
+are decoded and trimmed. Multiline instructions split into nonempty lines.
+HTML extraction decodes entities and normalizes text boundaries. Quantities,
+units, temperatures and timing text receive no conversions or rewriting.
+
+The HTML pass recognizes itemprop fields, recipe cards, articles and simple
+English headings with lists. It can replace a single incomplete structured
+record with a complete matching HTML record. A conflicting, complete HTML
+alternative lowers confidence. Fields from the alternatives are never spliced.
+Multiple JSON-LD records stay separate. Some repeated HTML sections and
+nested scopes are skipped to reduce ambiguity. Canonical URLs describe the
+page and remain separate from each record's claimed source URL.
+
+High means structured data with title, ingredients and steps and no record
+warning. Medium means a complete HTML record. Low means incomplete or flagged.
+Failed means no usable record or a controlled worker failure. Page warnings
+are independent. These checks cannot establish culinary accuracy, authenticate
+a source or detect every cross-recipe ambiguity. Keep raw evidence untrusted.
+
 ## Planned workflow
 
 Keep search replaceable. Normalize and remove known or repeated URLs before
-retrieval. Prefer deterministic JSON-LD then HTML extraction. Preserve source
-strings and field evidence in ExtractedRecipe. Use bounded model fallback
+retrieval. Use the deterministic extraction boundary above. Add bounded model fallback
 only for remaining gaps, requiring evidence and review of uncertain results.
 Report extraction confidence (high, medium, low, failed) separately from quality
 scores. Use short-lived in-memory caching only where permitted. Centralize model

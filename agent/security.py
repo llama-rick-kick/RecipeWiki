@@ -67,3 +67,34 @@ def read_markdown(path):
     if re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", text):
         raise ValueError("unsafe document controls")
     return text
+
+
+
+class ExtractionLimit(ValueError):
+    """Report a fixed reason without including page content."""
+
+
+def bounded(count, maximum, name):
+    if count > maximum:
+        raise ExtractionLimit(f"{name} limit exceeded")
+
+
+def check_json_depth(text, limit):
+    """Count structural delimiters outside JSON strings before decoding."""
+    depth = 0
+    quoted = escaped = False
+    for char in text:
+        if escaped:
+            escaped = False
+        elif quoted and char == "\\":
+            escaped = True
+        elif char == '"':
+            quoted = not quoted
+        elif not quoted:
+            if char in "[{":
+                depth += 1
+                bounded(depth, limit, "JSON depth")
+            elif char in "]}":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError("invalid JSON")

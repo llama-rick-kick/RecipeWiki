@@ -5,14 +5,14 @@
 2. **Discovery and extraction**
    - **2A complete.** Immutable search and retrieval data, settings,
      URL identity, pinned HTTPS connections, access rules, budgets and offline tests.
-   - **2A.1 implemented locally.** Security and threat model, deadlines, cumulative
+   - **2A.1 complete.** Security and threat model, deadlines, cumulative
      and per-host budgets, optional host restrictions, bounded profile input,
      safe serialization helpers, security regression tests and development scans.
-   - **2B next.** Extract JSON-LD and fall back to identifiable HTML sections.
-     Preserve original text, groups and provenance in ExtractedRecipe. Exercise
-     nested structures, missing values, ambiguous evidence and hostile pages.
-     Enforce parser limits and prevent script execution or secondary requests.
-   - **2C planned.** Prompt-driven OpenAI search behind a replaceable interface,
+   - **2B implemented locally.** Bounded worker, Recipe JSON-LD, HTML fallback,
+     grouped evidence, source provenance and extraction confidence. Offline
+     tests cover malformed input, conflicting fields, multiple recipes, process
+     limits and untrusted instructions. No automatic publication.
+   - **2C next.**** Prompt-driven OpenAI search behind a replaceable interface,
      source preferences, early deduplication, usage budgets, short-lived permitted
      caching, evidence-backed LLM fallback and read-only preview. Verify with
      mocked services, repeated URLs, exhausted limits and prompt injection.

@@ -46,3 +46,31 @@ class RetrievalLimits:
             return cls(**config("settings")["retrieval"])
         except (KeyError, TypeError) as exc:
             raise ValueError("Invalid retrieval configuration") from exc
+
+
+
+@dataclass(frozen=True)
+class ExtractionLimits:
+    html_bytes: int
+    json_bytes: int
+    blocks: int
+    depth: int
+    recipes: int
+    ingredients: int
+    steps: int
+    field_chars: int
+    seconds: int
+    nodes: int
+
+    def __post_init__(self):
+        for item in fields(self):
+            value = getattr(self, item.name)
+            if type(value) is not int or not 1 <= value <= 2**31 - 1:
+                raise ValueError(f"Invalid extraction setting: {item.name}")
+
+    @classmethod
+    def load(cls):
+        try:
+            return cls(**config("settings")["extraction"])
+        except (KeyError, TypeError) as exc:
+            raise ValueError("Invalid extraction configuration") from exc

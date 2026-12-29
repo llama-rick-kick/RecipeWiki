@@ -14,3 +14,16 @@ retrieval:
   page_seconds: 30
   run_seconds: 120
   allowed_hosts: []
+
+
+extraction:
+  html_bytes: 2097152
+  json_bytes: 524288
+  blocks: 20
+  depth: 32
+  recipes: 10
+  ingredients: 150
+  steps: 150
+  field_chars: 10000
+  seconds: 5
+  nodes: 50000

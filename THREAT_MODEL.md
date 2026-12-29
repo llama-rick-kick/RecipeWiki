@@ -14,12 +14,13 @@ Current data flow:
 ```text
 Reviewed settings + requested URL
   -> URL policy -> robots and pinned HTTPS -> untrusted RetrievedPage in memory
+  -> explicit extraction call -> temporary worker -> untrusted JSON evidence
 
 Local wiki -> bounded profile reader -> expected indexes in memory
   -> pinned OKF validator -> diagnostics
 ```
 
-No automatic path connects these flows. Future model results, source URLs,
+Extraction cannot publish to the wiki. Future model results, source URLs,
 metadata, image references and generated files remain untrusted until checked.
 Approval of a recipe never grants the contents permission to run code.
 
@@ -32,14 +33,22 @@ Approval of a recipe never grants the contents permission to run code.
 | YAML injection | Safe loader, bounded input and nesting, no explicit tags or anchors, checked serialization | Parsing runs in process. Only use reviewed checkouts. |
 | Markdown and terminal injection | Plain-field checks, escaped index fields, slug checks, limited inline links, control filtering | Other Markdown dialects and untrusted renderer extensions need separate review. |
 | Local file access | Profile rejects symbolic links, junctions and out-of-bundle link targets | No protection against concurrent malicious local filesystem changes. |
-| Command injection | Fixed validator executable and script with separate arguments | Review the vendored script and Python environment before running. |
+| Command injection | Fixed validator and extraction commands with separate arguments | Review the vendored script and Python environment before running. |
 | Dependency compromise | Pinned direct requirements, Bandit and pip-audit | Unknown vulnerabilities and package provenance require human review. |
+
+## Phase 2B parser boundary
+
+Assume pages can contain embedded instructions, misleading ingredient lists,
+deep containers and multiple conflicting recipes. The extraction worker uses
+bounded parsing, inert HTML, local JSON decoding, a minimal environment and
+a termination timeout. No browser, tool invocation from page text, remote
+context resolution or secondary retrieval is part of parsing. Untrusted
+strings can survive as evidence. Hidden CSS, misleading markup and semantic
+conflicts can evade heuristic checks. A compromised parser would still have
+the user's OS permissions. Review [limits](SECURITY.md#extraction-limits).
 
 ## Required review before new capabilities
 
-- **2B extraction.** Bound parser input, nesting, collection counts, field
-  lengths and processing time. Test malformed HTML, conflicting recipes and
-  hostile text. No script execution, remote contexts or secondary requests.
 - **2C models.** Keep webpage content separate from trusted instructions. Use
   strict output schemas, budgets and evidence checks. Deny models credentials,
   file access and shell execution. Test indirect prompt injection.
