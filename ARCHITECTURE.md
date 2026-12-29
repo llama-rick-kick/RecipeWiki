@@ -14,7 +14,50 @@ validator in a separate process using its PyYAML dependency. pytest exercises
 temporary bundles. The upstream okf-generate and okf-consume skills are useful
 authoring and discovery references. Only the standalone validator is needed.
 
+## Retrieval
+
+One Python application shares small modules. Phase 2A uses standard-library
+networking. The immutable SearchResult and RetrievedPage in agent/models.py
+separate search snippets from untrusted response bytes, original URL, normalized
+destination, redirect targets, UTC retrieval time and content type. Only robots
+rules are cached, per host for one sequential run. No persistent page cache.
+
+agent/urls.py preserves query order and trailing slashes on requests. Its
+source_key function powers profile duplicate checks and folds default ports.
+A source URL can be valid metadata even when retrieval policy rejects it.
+
+agent/settings.py loads limits from YAML. agent/fetch.py accepts ASCII DNS
+hostnames over HTTPS on 443. Each connection checks all returned IPv4 addresses
+and connects directly to the first checked address with the hostname retained
+for TLS and Host. No proxy, cookies, credentials, IP literals or IPv6 transport.
+Redirects repeat the checks. The request budget includes DNS failures, robots,
+redirects and retries. TLS errors, rate limits and Retry-After stop retries.
+The socket timeout applies to individual operations. DNS resolution and the
+overall run have no absolute deadline. The size cap is per response body.
+
+The standard robots parser handles simple rules. Missing policies (404/410)
+allow access. Unavailable or redirected policies, wildcard path rules, and
+applicable delay or rate directives can prevent access. This is conservative
+and does not implement every robots dialect. Check site terms separately.
+Only identity-encoded HTML/XHTML is accepted for pages. Add permitted image
+handling here in Phase 3. Use network egress controls as additional protection
+before unattended deployment.
+
 ## Planned workflow
+
+Keep search replaceable. Normalize and remove known or repeated URLs before
+retrieval. Prefer deterministic JSON-LD then HTML extraction. Preserve source
+strings and field evidence in ExtractedRecipe. Use bounded model fallback
+only for remaining gaps, requiring evidence and review of uncertain results.
+Report extraction confidence (high, medium, low, failed) separately from quality
+scores. Use short-lived in-memory caching only where permitted. Centralize model
+selection, structured outputs, retries and cost budgets in agent/llm.py when
+model integration begins.
+
+Create the curated Recipe separately. AuditFinding will carry independent
+evidence, severity and confidence. Audit must recheck the source without
+trusting Capture conclusions. Introduce repository write operations only
+when staging becomes necessary.
 
 The Windows launcher and GitHub Actions will share agent/main.py. A router
 will translate requests into validated operations. Capture will search only
@@ -39,6 +82,5 @@ Phase 1 assumes a local checkout and template-style inline Markdown links.
 Checks do not prove cooking accuracy, URL accessibility, image rights or safety.
 Image checks cover names, references, provenance and WebP signatures only.
 Reference-style links, anchor targets and semantic duplicates are outside these
-checks. URL syntax validation cannot authorize a network fetch. Before enabling
-web access enforce destination, redirect, timeout and download limits. Before
+checks. Retrieval cannot establish accuracy or publication rights. Before
 automation enforce diff permissions, secret scanning and concurrency controls.

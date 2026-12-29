@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 from ruamel.yaml.error import YAMLError
 
 from .index import ROOT, HEADER, config, document, indexes
+from .urls import source_key
 
 SLUG = re.compile("[a-z0-9]+(?:-[a-z0-9]+)*")
 LINK = re.compile(r"(!?)\[[^\]]*\]\(([^)]*)\)")
@@ -29,7 +30,7 @@ def web_url(value):
     url = urlsplit(value)
     require(url.scheme in ("http", "https") and url.hostname and url.username is None,
             "invalid source or image URL")
-    return url.scheme, url.hostname, url.port, url.path.rstrip("/"), url.query
+    return source_key(url)
 
 
 def check_recipe(path, text, limit):

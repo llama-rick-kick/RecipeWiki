@@ -42,6 +42,6 @@ Omit unavailable optional fields and their display lines. Never infer quantities
   each populated level and root okf_version "0.3". Link to child indexes
   and recipes using inline Markdown. Require a root log.md with dated bullets.
   Reject broken local file links and duplicate source URLs, ignoring URL
-  fragments, host case and trailing slashes. Queries remain significant.
+  fragments, host case, explicit default ports and trailing slashes. Queries remain significant.
 
 Some conventions require human review. See [limits](../ARCHITECTURE.md).

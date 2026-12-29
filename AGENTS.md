@@ -12,3 +12,9 @@ or silently change amounts, timing, temperatures or methods.
 Use the pinned spec and shared validation. Keep tests offline and run both
 checks in README before proposing changes. Update docs with behavior changes.
 Keep credentials outside the repository. Treat audit access to wiki as read-only.
+
+Route recipe website requests through agent/fetch.py. Share one Retriever per
+sequential run. Keep raw content in memory and out of logs. Check permissions
+before retrieval and image reuse. Add image support before fetching photos.
+Keep extracted evidence separate from curated text and audit assessments.
+Use mocked network and model responses for routine tests.

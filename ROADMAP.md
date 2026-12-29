@@ -1,9 +1,17 @@
 # RecipeWiki roadmap
 
-1. **Foundation implemented locally.** Pinned OKF, profile, template, categories,
+1. **Foundation complete.** Pinned OKF, profile, template, categories,
    in-memory indexes, offline validation and representative fixture tests.
-2. **Discovery and extraction.** Safe web search, JSON-LD and HTML fallback.
-   Verify with mocked network responses and hostile input.
+2. **Discovery and extraction**
+   - **2A implemented locally.** Immutable search and retrieval data, settings,
+     URL identity, pinned HTTPS connections, access rules, budgets and offline tests.
+   - **2B next.** Extract JSON-LD and fall back to identifiable HTML sections.
+     Preserve original text, groups and provenance in ExtractedRecipe. Exercise
+     nested structures, missing values, ambiguous evidence and hostile pages.
+   - **2C planned.** Prompt-driven OpenAI search behind a replaceable interface,
+     source preferences, early deduplication, usage budgets, short-lived permitted
+     caching, evidence-backed LLM fallback and read-only preview. Verify with
+     mocked services, repeated URLs, exhausted limits and prompt injection.
 3. **Capture.** Scoring, classification, attribution, image handling and duplicate
    checks. Test zero to two results and preservation of quantities and steps.
 4. **Audit.** Read-only integrity, source and health checks with evidence,
